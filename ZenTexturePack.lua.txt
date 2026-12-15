@@ -1,0 +1,99 @@
+-- Zen Texture Pack (Lua version of Zen_Texture_Pack.json)
+-- Needs an executor with: game:HttpGet, writefile, isfile, makefolder, isfolder, getcustomasset
+
+local FOLDER = "ZenTexturePack"
+
+local RULES = {
+    {name = "Loading Screen Watermark", ids = {85313933907097}, url = "https://raw.githubusercontent.com/abdulkhaliqhector-commits/Zen-pack/main/zen_black.png", ext = "png"},
+    {name = "Remove Hud", ids = {13188153054}, remove = true},
+    {name = "Kill Sound", ids = {16530229616, 16530229541, 16530229695}, url = "https://raw.githubusercontent.com/slappy64/hcirrychan/main/Anime-girl-2026-08-08-17-52-%5Bemphasis%5D-%5Bmoaning%5D-enCHANted.mp3", ext = "mp3"},
+    {name = "Round Win Sound", ids = {16810041280}, url = "https://raw.githubusercontent.com/slappy64/hcirrychan/main/roundwinenchanted.mp3", ext = "mp3"},
+    {name = "Slide Sound", ids = {16737738420}, url = "https://raw.githubusercontent.com/slappy64/hcirrychan/main/a0da74356c005f9f45101061a06a1c82-%5BAudioTrimmer.com%5D-%5BAudioTrimmer.com%5D%20(1).mp3", ext = "mp3"},
+    {name = "Double Jump Sound", ids = {16770456156}, url = "https://raw.githubusercontent.com/slappy64/hcirrychan/main/Amethyst_break1.ogg-%5BAudioTrimmer.com%5D%20(1).mp3", ext = "mp3"},
+    {name = "Weapon Switch Sound", ids = {13158734943, 13158735106, 13158735037}, url = "https://raw.githubusercontent.com/slappy64/hcirrychan/main/wpnswitch.mp3", ext = "mp3"},
+    {name = "Click UI Sound", ids = {177266782}, url = "https://raw.githubusercontent.com/slappy64/hcirrychan/main/clickuienchanted.mp3", ext = "mp3"},
+    {name = "Round Loss Sound", ids = {17016581922}, url = "https://raw.githubusercontent.com/slappy64/hcirrychan/main/roundlossenchanted.mp3", ext = "mp3"},
+    {name = "Matchpoint Sound", ids = {17026600996}, url = "https://raw.githubusercontent.com/slappy64/hcirrychan/main/matchpointenchanted.mp3", ext = "mp3"},
+    {name = "Sudden Death Sound", ids = {17467242617}, url = "https://raw.githubusercontent.com/slappy64/hcirrychan/main/suddendeathenchanted.mp3", ext = "mp3"},
+    {name = "Lobby Music", ids = {17697682466, 17733314783, 120824068504773, 114306049661290}, url = "https://raw.githubusercontent.com/slappy64/hcirrychan/main/pinkpantheress%20-%20Just%20For%20Me%20(Lyrics)%20%5Bfi_satic-bE%5D.mp3", ext = "mp3"},
+    {name = "Arena Textures", ids = {7658055825}, url = "https://raw.githubusercontent.com/abdulkhaliqhector-commits/Zen/main/zen_texture.png", ext = "png"},
+    {name = "Level Icon", ids = {81461991645938}, url = "https://raw.githubusercontent.com/abdulkhaliqhector-commits/Zen-pack/main/zen_black.png", ext = "png"},
+}
+
+-- Download every file once and turn it into a local asset
+if not isfolder(FOLDER) then makefolder(FOLDER) end
+
+local map = {}     -- ["12345"] = custom asset path (or "" to remove)
+for i, rule in ipairs(RULES) do
+    local asset
+    if rule.remove then
+        asset = ""
+    else
+        local path = FOLDER .. "/" .. i .. "." .. rule.ext
+        if not isfile(path) then
+            local ok, data = pcall(function() return game:HttpGet(rule.url) end)
+            if ok and data and #data > 0 then
+                writefile(path, data)
+            else
+                warn("[Zen] Could not download " .. rule.name)
+            end
+        end
+        if isfile(path) then
+            asset = getcustomasset(path)
+        end
+    end
+    if asset then
+        for _, id in ipairs(rule.ids) do
+            map[tostring(id)] = asset
+        end
+    end
+end
+
+-- Properties that can hold an asset id
+local PROPS = {
+    Sound = {"SoundId"},
+    Decal = {"Texture"},
+    Texture = {"Texture"},
+    ImageLabel = {"Image"},
+    ImageButton = {"Image", "HoverImage", "PressedImage"},
+    MeshPart = {"TextureID"},
+    SpecialMesh = {"TextureId"},
+    SurfaceAppearance = {"ColorMap"},
+    Sky = {"SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp"},
+}
+
+local function getId(value)
+    if type(value) ~= "string" or value == "" then return nil end
+    return value:match("(%d+)%s*$")
+end
+
+local function swap(obj, prop)
+    local ok, value = pcall(function() return obj[prop] end)
+    if not ok then return end
+    local id = getId(value)
+    local new = id and map[id]
+    if new and value ~= new then
+        pcall(function() obj[prop] = new end)
+    end
+end
+
+local function apply(obj)
+    local props = PROPS[obj.ClassName]
+    if not props then return end
+    for _, prop in ipairs(props) do
+        swap(obj, prop)
+        obj:GetPropertyChangedSignal(prop):Connect(function()
+            swap(obj, prop)
+        end)
+    end
+end
+
+-- Apply to everything that exists now, and anything added later
+for _, obj in ipairs(game:GetDescendants()) do
+    pcall(apply, obj)
+end
+game.DescendantAdded:Connect(function(obj)
+    pcall(apply, obj)
+end)
+
+print("[Zen] Texture pack loaded")
